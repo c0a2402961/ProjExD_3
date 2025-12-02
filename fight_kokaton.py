@@ -85,7 +85,7 @@ class Bird:
         screen.blit(self.img, self.rct)
 
 
-class  Beam:
+class Beam:
     """
     こうかとんが放つビームに関するクラス
     """
@@ -105,52 +105,9 @@ class  Beam:
         ビームを速度ベクトルself.vx, self.vyに基づき移動させる
         引数 screen：画面Surface
         """
-        if check_bound(self.rct) == (True, True):
-            self.rct.move_ip(self.vx, self.vy)
-            screen.blit(self.img, self.rct)    
-
-class Score:
-    """
-    ゲームのスコアを管理・表示するクラス (簡略版)
-    """
-    def __init__(self):
-        # 1. フォントの設定
-        try:
-            self.font = pg.font.SysFont("hgp創英角ﾎﾟｯﾌﾟ体", 30)
-        except:
-            # 代替フォント
-            self.font = pg.font.SysFont(None, 30)  
-            
-        # 2. 文字色の設定：青
-        self.color = (0, 0, 255)
-        
-        # 3. スコアの初期値
-        self.value = 0
-        
-        # 4. 表示座標の初期設定（画面左下(横座標：100，縦座標：画面下部から50)）
-        self.pos_x = 100
-        # 画面の高さは main 関数で設定されるため、仮の値を設定
-        self.pos_y = HEIGHT - 50 
-        
-        # 5. 初期Surfaceの生成
-        text = f"スコア: {self.value}"
-        self.img = self.font.render(text, 0, self.color)
-        self.rct = self.img.get_rect(topleft=(self.pos_x, self.pos_y))
-
-    def update(self, screen: pg.Surface):
-        """
-        現在のスコアを描画する
-        引数 screen：画面Surface
-        """
-        # 1. 現在のスコアを表示させる文字列Surfaceの生成
-        text = f"スコア: {self.value}"
-        self.img = self.font.render(text, 0, self.color)
-        
-        # Rectの位置を更新
-        self.rct = self.img.get_rect(topleft=(self.pos_x, self.pos_y))
-        
-        # 2. スクリーンにblit
+        self.rct.move_ip(self.vx, self.vy)
         screen.blit(self.img, self.rct)
+        
 
 class Bomb:
     """
@@ -183,64 +140,137 @@ class Bomb:
         screen.blit(self.img, self.rct)
 
 
+class Score:
+    """
+    ゲームのスコアを管理・表示するクラス
+    """
+    def __init__(self):
+        # フォントの設定
+        try:
+            self.font = pg.font.SysFont("hgp創英角ﾎﾟｯﾌﾟ体", 30)
+        except:
+            self.font = pg.font.SysFont(None, 30)  
+            
+        # 文字色の設定：青
+        self.color = (0, 0, 255)
+        # スコアの初期値
+        self.value = 0
+        # 表示座標の初期設定（画面左下(横座標：100，縦座標：画面下部から50)）
+        self.pos_x = 100
+        self.pos_y = HEIGHT - 50 
+        
+        # 初期Surfaceの生成
+        text = f"スコア: {self.value}"
+        self.img = self.font.render(text, 0, self.color)
+        self.rct = self.img.get_rect(topleft=(self.pos_x, self.pos_y))
+
+    def update(self, screen: pg.Surface):
+        """
+        現在のスコアを描画する
+        引数 screen：画面Surface
+        """
+        # 現在のスコアを表示させる文字列Surfaceの生成
+        text = f"スコア: {self.value}"
+        self.img = self.font.render(text, 0, self.color)
+        
+        self.rct = self.img.get_rect(topleft=(self.pos_x, self.pos_y))
+        
+        # スクリーンにblit
+        screen.blit(self.img, self.rct)
+
+
 def main():
     pg.display.set_caption("たたかえ！こうかとん")
     screen = pg.display.set_mode((WIDTH, HEIGHT))    
     bg_img = pg.image.load("fig/pg_bg.jpg")
     bird = Bird((300, 200))
-    # bomb = Bomb((255, 0, 0), 10)
-    # bombs = []
-    # for _ in range(NUM_OF_BOMBS):
-    #     bomb = Bomb((255, 0, 0), 10)
-    #     bombs.append(bomb)
     bombs = [Bomb((255, 0, 0), 10) for _ in range(NUM_OF_BOMBS)]
-    beam = None  # ゲーム初期化時にはビームは存在しない
-
+    
+    # Beamクラスのインスタンスを複数扱うための空のリストを作る
+    beams: list[Beam] = []  
+    
+    # Scoreインスタンスの生成
     score = Score()
-    # 画面下部の正しいY座標を設定
-    score.pos_y = HEIGHT - 50
-
+    score.pos_y = HEIGHT - 50 
+    
     clock = pg.time.Clock()
     tmr = 0
+    
     while True:
         for event in pg.event.get():
             if event.type == pg.QUIT:
                 return
             if event.type == pg.KEYDOWN and event.key == pg.K_SPACE:
-                # スペースキー押下でBeamクラスのインスタンス生成
-                beam = Beam(bird)            
+                # スペースキー押下でBeamインスタンス生成，リストにappend
+                beams.append(Beam(bird))  
+                
         screen.blit(bg_img, [0, 0])
         
-        for b, bomb in enumerate(bombs):
+        # こうかとんと爆弾の衝突判定
+        for bomb in bombs:
             if bird.rct.colliderect(bomb.rct):
-                # ゲームオーバー時に，こうかとん画像を切り替え，1秒間表示させる
+                # ゲームオーバー処理
                 bird.change_img(8, screen)
                 fonto = pg.font.Font(None, 80)
                 txt = fonto.render("Game Over", True, (255, 0, 0))
-                screen.blit(txt, [WIDTH//2-150, HEIGHT//2])                
+                screen.blit(txt, [WIDTH//2-150, HEIGHT//2])             
                 pg.display.update()
                 time.sleep(1)
                 return
-        for b, bomb in enumerate(bombs):
-            if beam is not None:
+        
+        
+        # ビームと爆弾の衝突判定
+        
+        # ビームと爆弾のリストを両方チェックし、衝突を処理
+        for i, beam in enumerate(beams):
+            if beam is None:
+                continue
+            
+            for j, bomb in enumerate(bombs):
+                if bomb is None:
+                    continue
+                
+                # 衝突判定
                 if beam.rct.colliderect(bomb.rct):
-                    # ビームが爆弾に当たったら，爆弾とビームを消す
-                    beam = None
-                    bombs[b] = None
+                    # 衝突した要素はNoneとする
+                    beams[i] = None  # ビームをNoneに
+                    bombs[j] = None  # 爆弾をNoneに
+                    
+                    # 爆弾を打ち落としたらスコアアップ（1点）
+                    score.value += 1 
+                    
                     bird.change_img(6, screen)
                     pg.display.update()
+                    break # このビームは処理を終えたので、次のビームへ
+            
+        
+        # リストの要素がNoneでないものだけのリストに更新
+        beams = [beam for beam in beams if beam is not None]
+        bombs = [bomb for bomb in bombs if bomb is not None]
 
-                    score.value += 1
+        
+        # 画面の範囲外に出たビームをリストから削除する
+        beams_in_screen = []
+        for beam in beams:
+            yoko, tate = check_bound(beam.rct)
+            # 画面内にいるビームのみを残す
+            if yoko and tate:
+                beams_in_screen.append(beam)
+                
+        beams = beams_in_screen
 
-        bombs = [bomb for bomb in bombs if bomb  is not None]
 
         key_lst = pg.key.get_pressed()
         bird.update(key_lst, screen)
-        if beam is not None:  # ビームが存在していたら
-            beam.update(screen)   
+        
+        # beams リストの全ビームを更新
+        for beam in beams:
+            beam.update(screen)  
+            
         for bomb in bombs:  # 爆弾が存在していたら
             bomb.update(screen)
-
+            
+        # スコアを描画
         score.update(screen)
 
         pg.display.update()
