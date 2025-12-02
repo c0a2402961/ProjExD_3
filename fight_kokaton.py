@@ -94,9 +94,10 @@ class Bird:
 class Beam:
     """
     こうかとんが放つビームに関するクラス
-    """
-    # ビーム画像の読み込みはクラス変数として定義
-    img = pg.image.load(f"fig/beam.png") 
+    """ 
+
+    # ビーム画像の読み込みはクラス変数として定義(コメントにより変更しようとしたがエラーが起きてしまうため変更なし)
+    img = pg.image.load(f"fig/beam.png")
 
     def __init__(self, bird:"Bird"):
         """
@@ -104,6 +105,7 @@ class Beam:
         引数 bird：ビームを放つこうかとん（Birdインスタンス）
         """
         
+
         # 💥 Birdのdireにアクセスし，こうかとんが向いている方向をvx, vyに代入
         self.vx, self.vy = bird.dire
         
