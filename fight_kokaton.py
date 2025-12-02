@@ -109,6 +109,48 @@ class  Beam:
             self.rct.move_ip(self.vx, self.vy)
             screen.blit(self.img, self.rct)    
 
+class Score:
+    """
+    ゲームのスコアを管理・表示するクラス (簡略版)
+    """
+    def __init__(self):
+        # 1. フォントの設定
+        try:
+            self.font = pg.font.SysFont("hgp創英角ﾎﾟｯﾌﾟ体", 30)
+        except:
+            # 代替フォント
+            self.font = pg.font.SysFont(None, 30)  
+            
+        # 2. 文字色の設定：青
+        self.color = (0, 0, 255)
+        
+        # 3. スコアの初期値
+        self.value = 0
+        
+        # 4. 表示座標の初期設定（画面左下(横座標：100，縦座標：画面下部から50)）
+        self.pos_x = 100
+        # 画面の高さは main 関数で設定されるため、仮の値を設定
+        self.pos_y = HEIGHT - 50 
+        
+        # 5. 初期Surfaceの生成
+        text = f"スコア: {self.value}"
+        self.img = self.font.render(text, 0, self.color)
+        self.rct = self.img.get_rect(topleft=(self.pos_x, self.pos_y))
+
+    def update(self, screen: pg.Surface):
+        """
+        現在のスコアを描画する
+        引数 screen：画面Surface
+        """
+        # 1. 現在のスコアを表示させる文字列Surfaceの生成
+        text = f"スコア: {self.value}"
+        self.img = self.font.render(text, 0, self.color)
+        
+        # Rectの位置を更新
+        self.rct = self.img.get_rect(topleft=(self.pos_x, self.pos_y))
+        
+        # 2. スクリーンにblit
+        screen.blit(self.img, self.rct)
 
 class Bomb:
     """
@@ -153,6 +195,11 @@ def main():
     #     bombs.append(bomb)
     bombs = [Bomb((255, 0, 0), 10) for _ in range(NUM_OF_BOMBS)]
     beam = None  # ゲーム初期化時にはビームは存在しない
+
+    score = Score()
+    # 画面下部の正しいY座標を設定
+    score.pos_y = HEIGHT - 50
+
     clock = pg.time.Clock()
     tmr = 0
     while True:
@@ -182,6 +229,9 @@ def main():
                     bombs[b] = None
                     bird.change_img(6, screen)
                     pg.display.update()
+
+                    score.value += 1
+
         bombs = [bomb for bomb in bombs if bomb  is not None]
 
         key_lst = pg.key.get_pressed()
@@ -190,6 +240,9 @@ def main():
             beam.update(screen)   
         for bomb in bombs:  # 爆弾が存在していたら
             bomb.update(screen)
+
+        score.update(screen)
+
         pg.display.update()
         tmr += 1
         clock.tick(50)
