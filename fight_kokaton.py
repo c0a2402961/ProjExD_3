@@ -3,6 +3,7 @@ import random
 import sys
 import time
 import pygame as pg
+import math
 
 
 WIDTH = 1100  # ゲームウィンドウの幅
@@ -56,6 +57,8 @@ class Bird:
         self.img = __class__.imgs[(+5, 0)]
         self.rct: pg.Rect = self.img.get_rect()
         self.rct.center = xy
+        # 💥 イニシャライザ：こうかとんの向きを表すタプルself.dire=(+5,0)を定義
+        self.dire: tuple[int, int] = (+5, 0) # 初期状態は右向き
 
     def change_img(self, num: int, screen: pg.Surface):
         """
@@ -82,6 +85,9 @@ class Bird:
             self.rct.move_ip(-sum_mv[0], -sum_mv[1])
         if not (sum_mv[0] == 0 and sum_mv[1] == 0):
             self.img = __class__.imgs[tuple(sum_mv)]
+            # 💥 updateメソッド：合計移動量sum_mvが[0,0]でない時，self.direをsum_mvの値で更新
+            self.dire = tuple(sum_mv) 
+
         screen.blit(self.img, self.rct)
 
 
@@ -89,16 +95,30 @@ class Beam:
     """
     こうかとんが放つビームに関するクラス
     """
+    # ビーム画像の読み込みはクラス変数として定義
+    img = pg.image.load(f"fig/beam.png") 
+
     def __init__(self, bird:"Bird"):
         """
-        ビーム画像Surfaceを生成する
+        ビーム画像Surfaceを生成し、こうかとんの向きに合わせて速度と回転を設定する
         引数 bird：ビームを放つこうかとん（Birdインスタンス）
         """
-        self.img = pg.image.load(f"fig/beam.png")  # Surface
-        self.rct = self.img.get_rect()  # Rect
-        self.rct.centery = bird.rct.centery  # ビームの中心縦座標 = こうかとんの中心縦座標
-        self.rct.left = bird.rct.right  # ビームの左座標 = こうかとんの右座標
-        self.vx, self.vy = +5, 0
+        
+        # 💥 Birdのdireにアクセスし，こうかとんが向いている方向をvx, vyに代入
+        self.vx, self.vy = bird.dire
+        
+        # math.atan2(-vy, vx)で，直交座標(x, -y)から極座標の角度Θに変換
+        # math.degrees(Θ)で弧度法から度数法に変換し，rotozoomで回転
+        angle = math.degrees(math.atan2(-self.vy, self.vx))
+        self.img = pg.transform.rotozoom(__class__.img, angle, 1.0) # 画像を回転
+        
+        self.rct = self.img.get_rect() 
+        
+        # 💥 こうかとんのrctのwidthとheightおよび向いている方向を考慮した初期配置
+        # ビームの中心横座標＝こうかとんの中心横座標 ＋ こうかとんの横幅 * ビームの横速度/5
+        self.rct.centerx = bird.rct.centerx + (bird.rct.width * self.vx) // 5 
+        # ビームの中心縦座標＝こうかとんの中心縦座標 ＋ こうかとんの高さ * ビームの縦速度/5
+        self.rct.centery = bird.rct.centery + (bird.rct.height * self.vy) // 5
 
     def update(self, screen: pg.Surface):
         """
@@ -110,6 +130,7 @@ class Beam:
         
 
 class Bomb:
+# ... (Bomb クラスの定義は変更なし)
     """
     爆弾に関するクラス
     """
@@ -141,6 +162,7 @@ class Bomb:
 
 
 class Score:
+# ... (Score クラスの定義は変更なし)
     """
     ゲームのスコアを管理・表示するクラス
     """
@@ -155,7 +177,7 @@ class Score:
         self.color = (0, 0, 255)
         # スコアの初期値
         self.value = 0
-        # 表示座標の初期設定（画面左下(横座標：100，縦座標：画面下部から50)）
+        # 表示座標の初期設定
         self.pos_x = 100
         self.pos_y = HEIGHT - 50 
         
@@ -169,7 +191,7 @@ class Score:
         現在のスコアを描画する
         引数 screen：画面Surface
         """
-        # 現在のスコアを表示させる文字列Surfaceの生成
+        # 現在のスコアを表示させる文字列Surfaceの生成 (文字列は「スコア」)
         text = f"スコア: {self.value}"
         self.img = self.font.render(text, 0, self.color)
         
@@ -180,6 +202,7 @@ class Score:
 
 
 class Explosion:
+# ... (Explosion クラスの定義は変更なし)
     """
     爆弾が撃墜されたときの爆発エフェクトに関するクラス
     """
@@ -217,20 +240,21 @@ class Explosion:
             img_index = self.life % 2
             screen.blit(self.imgs[img_index], self.rct)
 
+
 def main():
+# ... (main 関数内の処理は変更なし)
     pg.display.set_caption("たたかえ！こうかとん")
     screen = pg.display.set_mode((WIDTH, HEIGHT))    
     bg_img = pg.image.load("fig/pg_bg.jpg")
     bird = Bird((300, 200))
     bombs = [Bomb((255, 0, 0), 10) for _ in range(NUM_OF_BOMBS)]
     
-    # Beamクラスのインスタンスを複数扱うための空のリストを作る
+    # Beamクラスのインスタンスを複数扱うための空のリスト
     beams: list[Beam] = []  
     
-    # Explosionインスタンス用の空リストを作る
-    explosions: list[Explosion] = []
-
-    # Scoreインスタンスの生成
+    # Explosionインスタンス用の空リスト
+    explosions: list[Explosion] = [] 
+    
     score = Score()
     score.pos_y = HEIGHT - 50 
     
@@ -247,10 +271,9 @@ def main():
                 
         screen.blit(bg_img, [0, 0])
         
-        # こうかとんと爆弾の衝突判定
+        # こうかとんと爆弾の衝突判定（ゲームオーバー）
         for bomb in bombs:
             if bird.rct.colliderect(bomb.rct):
-                # ゲームオーバー処理
                 bird.change_img(8, screen)
                 fonto = pg.font.Font(None, 80)
                 txt = fonto.render("Game Over", True, (255, 0, 0))
@@ -261,11 +284,6 @@ def main():
         
         
         # ビームと爆弾の衝突判定
-        
-        # 爆弾リストのコピーを作成し、イテレーション中に削除しても問題ないようにする
-        bombs_to_remove = []
-
-        # ビームと爆弾のリストを両方チェックし、衝突を処理
         for i, beam in enumerate(beams):
             if beam is None:
                 continue
@@ -274,25 +292,21 @@ def main():
                 if bomb is None:
                     continue
                 
-                # 衝突判定
                 if beam.rct.colliderect(bomb.rct):
-                    # 衝突した要素はNoneとする
-                    beams[i] = None  # ビームをNoneに
-                    bombs[j] = None  # 爆弾をNoneに
+                    # 衝突した要素をNoneにし、Explosionを生成
+                    explosions.append(Explosion(bomb, 20)) # 爆発エフェクトの生成
                     
-                    # bombとbeamが衝突したらExplosionインスタンスを生成，リストにappend
-                    # 爆発時間を設定
-                    explosions.append(Explosion(bomb, 20))
-
-                    # 爆弾を打ち落としたらスコアアップ（1点）
-                    score.value += 1 
+                    beams[i] = None
+                    bombs[j] = None
+                    
+                    score.value += 1 # スコアアップ
                     
                     bird.change_img(6, screen)
                     pg.display.update()
-                    break # このビームは処理を終えたので、次のビームへ
+                    break 
             
         
-        # リストの要素がNoneでないものだけのリストに更新
+        # リストの要素がNoneでないものだけのリストに更新 (ビームと爆弾)
         beams = [beam for beam in beams if beam is not None]
         bombs = [bomb for bomb in bombs if bomb is not None]
 
@@ -301,7 +315,6 @@ def main():
         beams_in_screen = []
         for beam in beams:
             yoko, tate = check_bound(beam.rct)
-            # 画面内にいるビームのみを残す
             if yoko and tate:
                 beams_in_screen.append(beam)
                 
@@ -318,13 +331,14 @@ def main():
         for beam in beams:
             beam.update(screen)  
             
-        for bomb in bombs:  # 爆弾が存在していたら
+        # 爆弾を更新
+        for bomb in bombs:
             bomb.update(screen)
-            
-        # updateメソッドを呼び出して爆発を描画
+
+        # 爆発エフェクトを描画
         for exp in explosions:
             exp.update(screen)
-
+            
         # スコアを描画
         score.update(screen)
 
