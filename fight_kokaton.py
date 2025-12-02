@@ -179,6 +179,44 @@ class Score:
         screen.blit(self.img, self.rct)
 
 
+class Explosion:
+    """
+    爆弾が撃墜されたときの爆発エフェクトに関するクラス
+    """
+    def __init__(self, bomb: "Bomb", life: int):
+        """
+        爆発エフェクト用Surfaceを生成する
+        引数1 bomb：爆発した爆弾（Bombインスタンス）
+        引数2 life：爆発の表示時間（フレーム数）
+        """
+        # 元のexplosion.gifを読み込み、左右反転したものも作成
+        img = pg.image.load("fig/explosion.gif")
+        self.imgs: list[pg.Surface] = [
+            img,
+            pg.transform.flip(img, True, False)  # 左右反転
+        ]
+        
+        # 爆発した爆弾のrct.centerに座標を設定
+        self.rct: pg.Rect = self.imgs[0].get_rect()
+        self.rct.center = bomb.rct.center
+        
+        # 表示時間（爆発時間）を設定
+        self.life = life
+
+    def update(self, screen: pg.Surface):
+        """
+        爆発を描画し、表示時間を減算する
+        引数 screen：画面Surface
+        """
+        # 爆発経過時間lifeを１減算
+        self.life -= 1
+        
+        # 爆発経過時間lifeが正なら、Surfaceリストを交互に切り替えて爆発を演出
+        if self.life > 0:
+            # lifeが偶数か奇数かで画像を切り替える
+            img_index = self.life % 2
+            screen.blit(self.imgs[img_index], self.rct)
+
 def main():
     pg.display.set_caption("たたかえ！こうかとん")
     screen = pg.display.set_mode((WIDTH, HEIGHT))    
@@ -189,6 +227,9 @@ def main():
     # Beamクラスのインスタンスを複数扱うための空のリストを作る
     beams: list[Beam] = []  
     
+    # Explosionインスタンス用の空リストを作る
+    explosions: list[Explosion] = []
+
     # Scoreインスタンスの生成
     score = Score()
     score.pos_y = HEIGHT - 50 
@@ -221,6 +262,9 @@ def main():
         
         # ビームと爆弾の衝突判定
         
+        # 爆弾リストのコピーを作成し、イテレーション中に削除しても問題ないようにする
+        bombs_to_remove = []
+
         # ビームと爆弾のリストを両方チェックし、衝突を処理
         for i, beam in enumerate(beams):
             if beam is None:
@@ -236,6 +280,10 @@ def main():
                     beams[i] = None  # ビームをNoneに
                     bombs[j] = None  # 爆弾をNoneに
                     
+                    # bombとbeamが衝突したらExplosionインスタンスを生成，リストにappend
+                    # 爆発時間を設定
+                    explosions.append(Explosion(bomb, 20))
+
                     # 爆弾を打ち落としたらスコアアップ（1点）
                     score.value += 1 
                     
@@ -259,6 +307,9 @@ def main():
                 
         beams = beams_in_screen
 
+        # lifeが0より大きいExplosionインスタンスだけのリストにする
+        explosions = [exp for exp in explosions if exp.life > 0]
+
 
         key_lst = pg.key.get_pressed()
         bird.update(key_lst, screen)
@@ -270,6 +321,10 @@ def main():
         for bomb in bombs:  # 爆弾が存在していたら
             bomb.update(screen)
             
+        # updateメソッドを呼び出して爆発を描画
+        for exp in explosions:
+            exp.update(screen)
+
         # スコアを描画
         score.update(screen)
 
